@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Routine Flow</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#1B2A4A" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Routine Flow" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --ink: #1B2A4A;
+    --paper: #EFF1EC;
+    --paper-line: #DADFD6;
+    --hilite: #D6E64B;
+    --red-pen: #C1443B;
+    --muted: #8B92A0;
+    --border: #E3E6DD;
+    --font-jp: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', 'SFMono-Regular', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-jp);
+    color: var(--ink);
+    background: var(--paper);
+    background-image: repeating-linear-gradient(0deg, var(--paper-line) 0px, var(--paper-line) 1px, transparent 1px, transparent 28px);
+    min-height: 100vh;
+    padding-bottom: 40px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  a { text-decoration: none; }
+  input { font-family: inherit; }
+  ::-webkit-scrollbar { height: 6px; width: 6px; }
+  ::-webkit-scrollbar-thumb { background: #c7cbc0; border-radius: 4px; }
+
+  /* layout helpers */
+  .flex { display: flex; }
+  .flex-col { flex-direction: column; }
+  .items-center { align-items: center; }
+  .items-start { align-items: flex-start; }
+  .justify-between { justify-content: space-between; }
+  .justify-center { justify-content: center; }
+  .gap-1 { gap: 4px; }
+  .gap-1_5 { gap: 6px; }
+  .gap-2 { gap: 8px; }
+  .flex-wrap { flex-wrap: wrap; }
+  .flex-1 { flex: 1; }
+  .flex-shrink-0 { flex-shrink: 0; }
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .w-full { width: 100%; }
+  .rounded { border-radius: 6px; }
+  .rounded-md { border-radius: 8px; }
+  .rounded-lg { border-radius: 10px; }
+  .rounded-full { border-radius: 999px; }
+  .overflow-hidden { overflow: hidden; }
+  .overflow-x-auto { overflow-x: auto; }
+
+  /* header */
+  .app-header { background: var(--ink); color: #F5F6F0; padding: 24px 16px 20px; }
+  .app-header .eyebrow { font-family: var(--font-mono); letter-spacing: 2px; font-size: 11px; opacity: .6; margin: 0; }
+  .app-header h1 { font-size: 24px; font-weight: 900; letter-spacing: -0.3px; margin: 2px 0 0; }
+  .plan-badge { background: var(--hilite); color: var(--ink); border-radius: 999px; padding: 4px 12px; font-size: 11px; font-weight: 700; }
+
+  /* tabs */
+  .tab-nav { display: flex; gap: 8px; padding: 0 16px; margin-top: -12px; }
+  .tab-btn { padding: 8px 16px; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; border: none; box-shadow: 0 1px 2px rgba(0,0,0,.06); background: #DCE0D6; color: var(--muted); border-bottom: 3px solid transparent; }
+  .tab-btn.active { background: var(--paper); color: var(--ink); border-bottom: 3px solid var(--hilite); }
+
+  main { padding: 16px; }
+
+  .card { background: #fff; border: 1px solid var(--border); }
+
+  /* record tab */
+  .week-nav-btn { padding: 8px; border-radius: 999px; border: none; background: #fff; display: inline-flex; }
+  .today-link { font-size: 12px; text-decoration: underline; background: none; border: none; color: var(--muted); padding: 2px 0; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; background: #fff; border: 1.5px solid var(--border); color: var(--ink); }
+  .chip .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+
+  .hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+
+  .grid-panel { border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--border); }
+  .grid-header-row { display: grid; grid-template-columns: 30px repeat(7,1fr); border-bottom: 1px solid var(--border); }
+  .grid-header-cell { text-align: center; padding: 6px 0; font-family: var(--font-mono); }
+  .grid-header-cell .dow { font-size: 10px; font-weight: 700; }
+  .grid-header-cell .date { font-size: 9px; color: var(--muted); }
+  .grid-scroll { height: 460px; overflow-y: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .grid-row { display: grid; grid-template-columns: 30px repeat(7,1fr); }
+  .grid-row.hour-start { border-top: 1px solid #EEF0EA; }
+  .grid-hour-label { text-align: right; padding-right: 4px; font-size: 8px; font-family: var(--font-mono); color: var(--muted); display: flex; align-items: center; justify-content: flex-end; height: 16px; }
+  .grid-cell { height: 16px; margin: 1px; border-radius: 2px; border: 1px dashed var(--border); background: transparent; }
+
+  /* summary tab */
+  .donut-wrap { display: flex; justify-content: center; padding: 12px 0; }
+  .donut { width: 190px; height: 190px; border-radius: 999px; position: relative; }
+  .donut::after { content: ""; position: absolute; inset: 32px; background: #fff; border-radius: 999px; }
+  .legend-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+
+  /* goal tab */
+  .notif-banner { border-radius: 10px; padding: 12px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px; background: var(--ink); color: #F5F6F0; }
+  .notif-banner .bell-badge { background: var(--hilite); border-radius: 999px; padding: 6px; flex-shrink: 0; display: inline-flex; }
+  .goal-card { border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fff; border: 1px solid var(--border); }
+  .goal-input { width: 64px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 13px; text-align: right; font-family: var(--font-mono); }
+  .progress-track { width: 100%; border-radius: 999px; height: 8px; background: #EDEEE8; margin-bottom: 4px; overflow: hidden; }
+  .progress-fill { height: 8px; border-radius: 999px; transition: width .3s; }
+  .stamp { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; transform: rotate(-8deg); display: inline-block; }
+
+  /* goods tab */
+  .goods-card { border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; border: 1px solid var(--border); display: flex; gap: 12px; align-items: flex-start; }
+  .goods-icon-wrap { border-radius: 8px; padding: 8px; flex-shrink: 0; background: rgba(27,42,74,0.06); }
+  .pr-badge { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--hilite); color: var(--ink); }
+  .goods-link { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 12px; border: 1.5px solid var(--ink); color: var(--ink); }
+
+  .notice-banner { border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-bottom: 12px; display: flex; align-items: flex-start; gap: 8px; background: rgba(193,68,59,0.08); color: var(--red-pen); }
+  .notice-banner button { border: none; background: none; font-weight: 900; color: var(--red-pen); line-height: 1; }
+
+  /* auth */
+  .auth-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12px; background: #fff; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
+  .auth-bar button { border: none; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+  .auth-bar .link-btn { background: none; color: var(--muted); text-decoration: underline; padding: 0; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(27,42,74,0.45); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .modal-card { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 340px; }
+  .modal-card h3 { margin: 0 0 12px; font-size: 16px; font-weight: 900; }
+  .modal-card input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-bottom: 10px; }
+  .modal-card .primary-btn { width: 100%; border: none; background: var(--ink); color: #fff; font-weight: 700; padding: 10px; border-radius: 999px; font-size: 14px; margin-bottom: 8px; }
+  .modal-card .ghost-btn { width: 100%; border: none; background: none; color: var(--muted); font-size: 12px; padding: 4px; text-decoration: underline; }
+  .modal-card .auth-error { color: var(--red-pen); font-size: 12px; margin: 0 0 8px; }
+  .modal-close { position: absolute; top: 12px; right: 16px; border: none; background: none; font-size: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+
+<script>
+/* =========================================================
+   Routine Flow — standalone build
+   Persists data with the browser's own localStorage, so it
+   works as a real, independent app (no external service
+   required). Just open this file in a browser, or host it
+   anywhere as a static page.
+   ========================================================= */
+
+/* ---------- data ---------- */
+const CATEGORIES = [
+  { id: "study", label: "勉強", color: "#345995" },
+  { id: "club", label: "部活", color: "#E8873A" },
+  { id: "sleep", label: "睡眠", color: "#7B6BA8" },
+  { id: "meal", label: "食事", color: "#5B8C5A" },
+  { id: "commute", label: "移動", color: "#8B92A0" },
+  { id: "leisure", label: "娯楽", color: "#D65C8B" },
+  { id: "other", label: "その他", color: "#B7AFA3" },
+];
+const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const DAY_LABELS = ["月", "火", "水", "木", "金", "土", "日"];
+const SLOTS = Array.from({ length: 48 }, (_, i) => i); // 30-min resolution
+
+const GOODS = [
+  // Tip: paste your real affiliate link into `url` for each item.
+  // Leave it as "" to keep the placeholder search-link fallback.
+  { icon: "timer", name: "デスクタイマー", tag: "タイマー", url: "", desc: "勉強や部活の時間を可視化するキッチンタイマー。集中の切り替えに使える定番アイテム。" },
+  { icon: "pen", name: "多色ボールペン", tag: "文房具", url: "", desc: "教科ごとに色分けしてノートを整理できる、書き心地の良い定番の一本。" },
+  { icon: "headphones", name: "ノイズキャンセリングイヤホン", tag: "ガジェット", url: "", desc: "周囲の音を遮断して、自習室や電車移動中でも集中モードへ。" },
+  { icon: "lamp", name: "学習用デスクライト", tag: "ガジェット", url: "", desc: "明るさと色温度を調整できる、目に優しい学習向けライト。" },
+  { icon: "book", name: "ウィークリー手帳", tag: "文房具", url: "", desc: "アプリの記録と合わせて使いたい、紙のスケジュール帳。" },
+];
+
+/* ---------- tiny inline icon set (no external icon library needed) ---------- */
+const ICON_PATHS = {
+  chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
+  chevronRight: '<path d="M9 18l6-6-6-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  sparkles: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  headphones: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="16" y="14" width="4" height="6" rx="1"/><rect x="4" y="14" width="4" height="6" rx="1"/>',
+  lamp: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-6 6c0 3 2 4 2 7h8c0-3 2-4 2-7a6 6 0 0 0-6-6Z"/>',
+  book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22.5z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 5 2 7 2 7H4s2-2 2-7"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 3-6.7M3 3v5h5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+};
+function icon(name, size, color) {
+  size = size || 18;
+  color = color || "currentColor";
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color +
+    '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICON_PATHS[name] || "") + "</svg>";
+}
+
+/* ---------- helpers ---------- */
+function hexToRgba(hex, alpha) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+}
+function toMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function addDays(d, n) {
+  const nd = new Date(d);
+  nd.setDate(nd.getDate() + n);
+  return nd;
+}
+function fmtDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+function fmtShort(d) {
+  return (d.getMonth() + 1) + "/" + d.getDate();
+}
+function slotLabel(slot) {
+  const h = Math.floor(slot / 2);
+  const m = slot % 2 === 0 ? "00" : "30";
+  return h + ":" + m;
+}
+function emptyGrid() {
+  return Array.from({ length: 7 }, () => Array(48).fill(null));
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- storage (real browser localStorage — works offline, no
+   network calls, no rate limits, and survives reloads) ---------- */
+const NS = "routineflow:";
+let storageOk = true; // flips to false only if localStorage genuinely throws (private mode quota etc.)
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(NS + key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    console.error("load failed", key, e);
+    return fallback;
+  }
+}
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(NS + key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    console.error("save failed", key, e);
+    storageOk = false;
+    return false;
+  }
+}
+
+function weekKeyFor(monday) {
+  return "week:" + fmtDate(monday);
+}
+function loadWeekGrid(weekKey) {
+  const data = loadJSON(weekKey, null);
+  return (data && data.grid) || emptyGrid();
+}
+let saveGridTimer = null;
+function scheduleSaveGrid(weekKey, grid) {
+  if (saveGridTimer) clearTimeout(saveGridTimer);
+  saveGridTimer = setTimeout(() => {
+    saveJSON(weekKey, { grid: grid });
+  }, 250);
+}
+function flushSaveGridNow(weekKey, grid) {
+  if (saveGridTimer) {
+    clearTimeout(saveGridTimer);
+    saveGridTimer = null;
+  }
+  saveJSON(weekKey, { grid: grid });
+}
+
+function loadSettings() {
+  return loadJSON("settings", { premium: false, ideal: {} });
+}
+let saveSettingsTimer = null;
+function scheduleSaveSettings(settings) {
+  if (saveSettingsTimer) clearTimeout(saveSettingsTimer);
+  saveSettingsTimer = setTimeout(() => saveJSON("settings", settings), 250);
+}
+
+/* ---------- app state ---------- */
+const state = {
+  tab: "record",
+  refDate: new Date(),
+  activeCat: CATEGORIES[0].id,
+  settings: loadSettings(),
+  grid: null,
+  weekKey: null,
+  user: null,
+  authChecked: false,
+  authModal: null, // null | 'login' | 'signup'
+  authError: "",
+  checkoutBusy: false,
+  checkoutReturn: null,
+  goalError: "",
+};
+state.weekKey = weekKeyFor(toMonday(state.refDate));
+state.grid = loadWeekGrid(state.weekKey);
+
+function stats() {
+  const counts = {};
+  CATEGORIES.forEach((c) => (counts[c.id] = 0));
+  let tracked = 0;
+  state.grid.forEach((row) =>
+    row.forEach((cell) => {
+      if (cell) {
+        counts[cell] = (counts[cell] || 0) + 0.5;
+        tracked += 0.5;
+      }
+    })
+  );
+  return { counts: counts, tracked: tracked, untracked: 168 - tracked };
+}
+
+function goToWeek(newRefDate) {
+  // flush the week we're leaving immediately (no debounce delay) so
+  // switching weeks never loses the last few taps
+  flushSaveGridNow(state.weekKey, state.grid);
+  state.refDate = newRefDate;
+  state.weekKey = weekKeyFor(toMonday(state.refDate));
+  state.grid = loadWeekGrid(state.weekKey);
+  renderRecordTab();
+}
+
+function setCell(day, slot, value) {
+  if (state.grid[day][slot] === value) return;
+  state.grid[day][slot] = value;
+  scheduleSaveGrid(state.weekKey, state.grid);
+}
+
+function updateSettings(patch) {
+  state.settings = Object.assign({}, state.settings, patch);
+  scheduleSaveSettings(state.settings);
+  // if an account is connected, also keep the "ideal" targets in sync there
+  // so they follow the user across devices (premium status itself is only
+  // ever changed by the Stripe webhook, never from here)
+  if (sb && state.user && patch.ideal) {
+    sb.from("profiles").update({ ideal: state.settings.ideal }).eq("id", state.user.id).then(
+      () => {},
+      (e) => console.error("failed to sync ideal settings", e)
+    );
+  }
+}
+
+/* ---------- accounts + payments (Supabase + Stripe) ----------
+   Fill these in once you've created a Supabase project — see
+   supabase/sql/schema.sql and supabase/functions/ for the matching backend
+   pieces, and SETUP.md for the full walkthrough. Until then,
+   BACKEND_CONFIGURED stays false and the app behaves exactly as before:
+   fully local-only, with the old "premium (demo)" toggle available in the
+   Goal tab so you can keep testing the UI. */
+const SUPABASE_URL = "YOUR_SUPABASE_URL"; // e.g. "https://xxxxxxxx.supabase.co"
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+const BACKEND_CONFIGURED = !SUPABASE_URL.startsWith("YOUR_") && !SUPABASE_ANON_KEY.startsWith("YOUR_");
+const sb = BACKEND_CONFIGURED && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+async function initAuth() {
+  if (!sb) {
+    state.authChecked = true;
+    return;
+  }
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) {
+      state.user = data.session.user;
+      await loadProfile();
+    }
+  } catch (e) {
+    console.error("auth init failed", e);
+  }
+  state.authChecked = true;
+
+  sb.auth.onAuthStateChange(async (_event, session) => {
+    state.user = session ? session.user : null;
+    if (state.user) {
+      await loadProfile();
+    } else {
+      state.settings.premium = false;
+    }
+    renderShell();
+  });
+}
+
+async function loadProfile() {
+  if (!sb || !state.user) return;
+  try {
+    const { data, error } = await sb.from("profiles").select("is_premium, ideal").eq("id", state.user.id).single();
+    if (!error && data) {
+      state.settings.premium = !!data.is_premium;
+      if (data.ideal) state.settings.ideal = data.ideal;
+    }
+  } catch (e) {
+    console.error("failed to load profile", e);
+  }
+}
+
+async function signUp(email, password) {
+  const { error } = await sb.auth.signUp({ email: email, password: password });
+  if (error) throw error;
+}
+async function signIn(email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email: email, password: password });
+  if (error) throw error;
+}
+async function signOut() {
+  if (sb) await sb.auth.signOut();
+  state.user = null;
+  state.settings.premium = false;
+  renderShell();
+}
+
+async function startCheckout() {
+  if (!sb || !state.user) return;
+  state.checkoutBusy = true;
+  renderGoalTab();
+  try {
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData && sessionData.session && sessionData.session.access_token;
+    const res = await fetch(SUPABASE_URL + "/functions/v1/create-checkout-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ origin: window.location.origin + window.location.pathname }),
+    });
+    const data = await res.json();
+    if (data.url) {
+      window.location.href = data.url;
+    } else {
+      throw new Error((data && data.error) || "checkout session creation failed");
+    }
+  } catch (e) {
+    console.error("checkout failed", e);
+    state.checkoutBusy = false;
+    state.goalError = "決済ページを開けませんでした。時間をおいて再度お試しください。";
+    renderGoalTab();
+  }
+}
+
+// if we've just come back from Stripe, let the user know and refresh their
+// premium status a few times (the webhook is usually near-instant, but
+// give it a moment to land)
+async function handleCheckoutReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const checkout = params.get("checkout");
+  if (!checkout) return;
+  history.replaceState({}, "", window.location.pathname);
+  if (checkout !== "success") return;
+  state.checkoutReturn = "success";
+  renderShell();
+  for (let i = 0; i < 5; i++) {
+    await new Promise((r) => setTimeout(r, 1200));
+    await loadProfile();
+    if (state.settings.premium) break;
+  }
+  state.checkoutReturn = null;
+  renderShell();
+}
+
+function openAuthModal(mode) {
+  state.authModal = mode; // 'login' | 'signup'
+  state.authError = "";
+  renderModal();
+}
+function closeAuthModal() {
+  state.authModal = null;
+  renderModal();
+}
+function renderModal() {
+  const root = document.getElementById("modal-root");
+  if (!state.authModal) {
+    root.innerHTML = "";
+    return;
+  }
+  const isSignup = state.authModal === "signup";
+  root.innerHTML =
+    '<div class="modal-overlay" id="modal-overlay">' +
+    '<div class="modal-card" style="position:relative">' +
+    '<button class="modal-close" id="modal-close">' +
+    icon("x", 20) +
+    "</button>" +
+    "<h3>" +
+    (isSignup ? "新規登録" : "ログイン") +
+    "</h3>" +
+    (state.authError ? '<p class="auth-error">' + escapeHtml(state.authError) + "</p>" : "") +
+    '<input type="email" id="auth-email" placeholder="メールアドレス" autocomplete="email" />' +
+    '<input type="password" id="auth-password" placeholder="パスワード(6文字以上)" autocomplete="' +
+    (isSignup ? "new-password" : "current-password") +
+    '" />' +
+    '<button class="primary-btn" id="auth-submit">' +
+    (isSignup ? "登録する" : "ログイン") +
+    "</button>" +
+    '<button class="ghost-btn" id="auth-switch">' +
+    (isSignup ? "アカウントをお持ちの方はログイン" : "アカウントを作る") +
+    "</button>" +
+    "</div>" +
+    "</div>";
+
+  document.getElementById("modal-close").addEventListener("click", closeAuthModal);
+  document.getElementById("modal-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "modal-overlay") closeAuthModal();
+  });
+  document.getElementById("auth-switch").addEventListener("click", () => openAuthModal(isSignup ? "login" : "signup"));
+  document.getElementById("auth-submit").addEventListener("click", async () => {
+    const email = document.getElementById("auth-email").value.trim();
+    const password = document.getElementById("auth-password").value;
+    if (!email || !password) {
+      state.authError = "メールアドレスとパスワードを入力してください";
+      renderModal();
+      return;
+    }
+    try {
+      if (isSignup) {
+        await signUp(email, password);
+        state.authModal = "login";
+        state.authError = "";
+        renderModal();
+        alert("確認メールを送りました。メール内のリンクを開いてから、ログインしてください。");
+      } else {
+        await signIn(email, password);
+        closeAuthModal();
+        renderShell();
+      }
+    } catch (e) {
+      state.authError = (e && e.message) || "エラーが発生しました";
+      renderModal();
+    }
+  });
+}
+
+// make sure nothing is lost if the tab/window is closed mid-debounce
+window.addEventListener("beforeunload", () => {
+  flushSaveGridNow(state.weekKey, state.grid);
+  if (saveSettingsTimer) {
+    clearTimeout(saveSettingsTimer);
+    saveJSON("settings", state.settings);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    flushSaveGridNow(state.weekKey, state.grid);
+  }
+});
+
+/* ---------- shell: header + tabs ---------- */
+const TABS = [
+  { id: "record", label: "記録" },
+  { id: "summary", label: "集計" },
+  { id: "goal", label: "目標" },
+  { id: "goods", label: "グッズ" },
+];
+
+function renderShell() {
+  const app = document.getElementById("app");
+  app.innerHTML =
+    '<header class="app-header">' +
+      '<div class="flex items-center justify-between">' +
+        '<div>' +
+          '<p class="eyebrow">WEEKLY TIME LEDGER</p>' +
+          '<h1>Routine Flow</h1>' +
+        '</div>' +
+        '<div class="plan-badge" id="plan-badge"></div>' +
+      '</div>' +
+    '</header>' +
+    '<nav class="tab-nav" id="tab-nav"></nav>' +
+    '<main><div id="auth-slot"></div><div id="notice-slot"></div><div id="tab-content"></div></main>';
+
+  renderPlanBadge();
+  renderTabNav();
+  renderAuthBar();
+  renderNotice();
+  renderCurrentTab();
+}
+
+function renderAuthBar() {
+  const slot = document.getElementById("auth-slot");
+  if (!slot || !BACKEND_CONFIGURED) {
+    if (slot) slot.innerHTML = "";
+    return;
+  }
+  if (state.checkoutReturn === "success") {
+    slot.innerHTML = '<div class="auth-bar"><span>お支払いを確認しています…</span></div>';
+    return;
+  }
+  if (!state.authChecked) {
+    slot.innerHTML = '<div class="auth-bar"><span>アカウント状態を確認中…</span></div>';
+    return;
+  }
+  if (state.user) {
+    slot.innerHTML =
+      '<div class="auth-bar"><span>' +
+      escapeHtml(state.user.email) +
+      "</span>" +
+      '<button id="logout-btn" class="link-btn">ログアウト</button></div>';
+    document.getElementById("logout-btn").addEventListener("click", signOut);
+  } else {
+    slot.innerHTML =
+      '<div class="auth-bar"><span>ログインすると購入した有料版をどの端末でも使えます</span>' +
+      '<button id="open-login">ログイン / 登録</button></div>';
+    document.getElementById("open-login").addEventListener("click", () => openAuthModal("login"));
+  }
+}
+
+function renderPlanBadge() {
+  document.getElementById("plan-badge").textContent = state.settings.premium ? "PREMIUM" : "FREE";
+}
+
+function renderTabNav() {
+  const nav = document.getElementById("tab-nav");
+  nav.innerHTML = TABS.map(
+    (t) =>
+      '<button class="tab-btn' + (state.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label + "</button>"
+  ).join("");
+  nav.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tab = btn.dataset.tab;
+      renderTabNav();
+      renderCurrentTab();
+    });
+  });
+}
+
+function renderNotice() {
+  const slot = document.getElementById("notice-slot");
+  if (storageOk) {
+    slot.innerHTML = "";
+    return;
+  }
+  slot.innerHTML =
+    '<div class="notice-banner"><span class="flex-1">' +
+    "この端末の保存領域に書き込めなかったため、このページを開いている間だけ記録が保持されます。" +
+    '</span><button id="notice-dismiss">' + icon("x", 14) + "</button></div>";
+  document.getElementById("notice-dismiss").addEventListener("click", () => {
+    slot.innerHTML = "";
+  });
+}
+
+function renderCurrentTab() {
+  if (state.tab === "record") renderRecordTab();
+  else if (state.tab === "summary") renderSummaryTab();
+  else if (state.tab === "goal") renderGoalTab();
+  else renderGoodsTab();
+}
+
+/* ---------- Record tab ---------- */
+function renderRecordTab() {
+  const monday = toMonday(state.refDate);
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const container = document.getElementById("tab-content");
+
+  let html = "";
+  html += '<div class="flex items-center justify-between" style="margin-bottom:12px">';
+  html += '<button class="week-nav-btn" id="prev-week">' + icon("chevronLeft", 18) + "</button>";
+  html += '<div class="text-center">';
+  html += '<p style="font-family:var(--font-mono);font-size:14px;font-weight:700;margin:0">' + fmtShort(weekDates[0]) + " 〜 " + fmtShort(weekDates[6]) + "</p>";
+  html += '<button class="today-link" id="go-today">今週に戻る</button>';
+  html += "</div>";
+  html += '<button class="week-nav-btn" id="next-week">' + icon("chevronRight", 18) + "</button>";
+  html += "</div>";
+
+  html += '<div class="flex flex-wrap overflow-x-auto gap-2" style="margin-bottom:12px;padding-bottom:4px">';
+  CATEGORIES.forEach((c) => {
+    const active = state.activeCat === c.id;
+    const style = active
+      ? "background:" + hexToRgba(c.color, 0.16) + ";border:1.5px solid " + c.color + ";color:" + c.color + ";"
+      : "";
+    html += '<button class="chip" data-cat="' + c.id + '" style="' + style + '">';
+    html += '<span class="dot" style="background:' + c.color + '"></span>' + c.label;
+    html += "</button>";
+  });
+  html += "</div>";
+
+  html +=
+    '<p class="hint">軽くタップで1マス(30分)を「' +
+    CAT_MAP[state.activeCat].label +
+    '」に記録。指を滑らせるだけならスクロール、少し押さえてから滑らせると連続記録になります。</p>';
+
+  html += '<div class="grid-panel">';
+  html += '<div class="grid-header-row"><div></div>';
+  weekDates.forEach((d, i) => {
+    html += '<div class="grid-header-cell"><div class="dow">' + DAY_LABELS[i] + '</div><div class="date">' + fmtShort(d) + "</div></div>";
+  });
+  html += "</div>";
+
+  html += '<div class="grid-scroll" id="grid-scroll">';
+  SLOTS.forEach((slot) => {
+    const isHourStart = slot % 2 === 0;
+    html += '<div class="grid-row' + (isHourStart ? " hour-start" : "") + '">';
+    html += '<div class="grid-hour-label">' + (isHourStart ? slot / 2 : "") + "</div>";
+    weekDates.forEach((_, dayIdx) => {
+      const val = state.grid[dayIdx][slot];
+      const cat = val ? CAT_MAP[val] : null;
+      const bg = cat ? cat.color : "transparent";
+      const border = cat ? "none" : "1px dashed var(--border)";
+      html +=
+        '<div class="grid-cell" data-day="' + dayIdx + '" data-slot="' + slot + '" style="background:' + bg + ";border:" + border + '" ' +
+        'aria-label="' + DAY_LABELS[dayIdx] + " " + slotLabel(slot) + '"></div>';
+    });
+    html += "</div>";
+  });
+  html += "</div></div>";
+
+  container.innerHTML = html;
+
+  document.getElementById("prev-week").addEventListener("click", () => goToWeek(addDays(monday, -1)));
+  document.getElementById("next-week").addEventListener("click", () => goToWeek(addDays(monday, 7)));
+  document.getElementById("go-today").addEventListener("click", () => goToWeek(new Date()));
+
+  container.querySelectorAll("[data-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activeCat = btn.dataset.cat;
+      renderRecordTab();
+    });
+  });
+
+  wireGridGestures(document.getElementById("grid-scroll"));
+}
+
+/* pointer gesture handling: a quick slide always scrolls the grid; only a
+   brief hold followed by a slide paints across cells. State lives in plain
+   variables here since this is a single-instance vanilla app. */
+let touchState = { mode: "idle" };
+let longPressTimer = null;
+let paintValue = null;
+let lastPaintKey = null;
+
+function applyCellVisual(cellEl, value) {
+  const cat = value ? CAT_MAP[value] : null;
+  cellEl.style.background = cat ? cat.color : "transparent";
+  cellEl.style.border = cat ? "none" : "1px dashed var(--border)";
+}
+
+function paintCell(day, slot, value) {
+  setCell(day, slot, value);
+  const cellEl = document.querySelector('.grid-cell[data-day="' + day + '"][data-slot="' + slot + '"]');
+  if (cellEl) applyCellVisual(cellEl, value);
+}
+
+function beginPaint(day, slot) {
+  const current = state.grid[day][slot];
+  paintValue = current === state.activeCat ? null : state.activeCat;
+  lastPaintKey = day + "-" + slot;
+  paintCell(day, slot, paintValue);
+}
+
+function resetTouch() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+  touchState = { mode: "idle" };
+  paintValue = null;
+  lastPaintKey = null;
+}
+
+function handleGlobalPointerUp() {
+  const st = touchState;
+  if (st && st.mode === "pending") {
+    const current = state.grid[st.day][st.slot];
+    paintCell(st.day, st.slot, current === state.activeCat ? null : state.activeCat);
+  }
+  resetTouch();
+}
+// wired once at boot (not per-render) so listeners never accumulate
+window.addEventListener("pointerup", handleGlobalPointerUp);
+window.addEventListener("pointercancel", resetTouch);
+
+function wireGridGestures(scrollEl) {
+  if (!scrollEl) return;
+
+  scrollEl.addEventListener("pointerdown", (e) => {
+    const cellEl = e.target.closest && e.target.closest("[data-day][data-slot]");
+    if (!cellEl) return;
+    const day = Number(cellEl.dataset.day);
+    const slot = Number(cellEl.dataset.slot);
+
+    if (e.pointerType !== "touch") {
+      touchState = { mode: "paint", day: day, slot: slot };
+      beginPaint(day, slot);
+      return;
+    }
+
+    touchState = {
+      mode: "pending",
+      day: day,
+      slot: slot,
+      startX: e.clientX,
+      startY: e.clientY,
+      startScrollTop: scrollEl.scrollTop,
+    };
+    longPressTimer = setTimeout(() => {
+      longPressTimer = null;
+      if (touchState.mode === "pending") {
+        touchState.mode = "paint";
+        beginPaint(touchState.day, touchState.slot);
+      }
+    }, 220);
+  });
+
+  scrollEl.addEventListener("pointermove", (e) => {
+    const st = touchState;
+    if (!st || st.mode === "idle") return;
+
+    if (st.mode === "pending") {
+      const dx = e.clientX - st.startX;
+      const dy = e.clientY - st.startY;
+      if (Math.hypot(dx, dy) < 6) return;
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      st.mode = "scroll";
+    }
+
+    if (st.mode === "scroll") {
+      scrollEl.scrollTop = st.startScrollTop - (e.clientY - st.startY);
+      return;
+    }
+
+    if (st.mode === "paint") {
+      e.preventDefault();
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cellEl = el && el.closest ? el.closest("[data-day][data-slot]") : null;
+      if (!cellEl) return;
+      const day = Number(cellEl.dataset.day);
+      const slot = Number(cellEl.dataset.slot);
+      const key = day + "-" + slot;
+      if (key === lastPaintKey) return;
+      lastPaintKey = key;
+      paintCell(day, slot, paintValue);
+    }
+  });
+
+  scrollEl.addEventListener("pointerup", handleGlobalPointerUp);
+  scrollEl.addEventListener("pointercancel", resetTouch);
+  scrollEl.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+/* ---------- Summary tab ---------- */
+function renderSummaryTab() {
+  const container = document.getElementById("tab-content");
+  const s = stats();
+  const monday = toMonday(state.refDate);
+
+  let html = '<p style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin:0 0 4px">' + fmtShort(monday) + " からの1週間</p>";
+  html += '<h2 style="font-size:18px;font-weight:900;margin:0 0 12px">何に時間を使った？</h2>';
+
+  if (s.tracked === 0) {
+    html += '<div class="card rounded-lg text-center" style="padding:40px 16px;border-style:dashed;color:var(--muted);font-size:13px">まだ記録がありません。「記録」タブでマスをタップして時間を記録しましょう。</div>';
+  } else {
+    const segments = CATEGORIES.filter((c) => s.counts[c.id] > 0).map((c) => ({ label: c.label, value: s.counts[c.id], color: c.color }));
+    if (s.untracked > 0) segments.push({ label: "未記録", value: s.untracked, color: "#D8D3C4" });
+    const total = segments.reduce((a, b) => a + b.value, 0);
+    let acc = 0;
+    const stops = segments
+      .map((seg) => {
+        const from = (acc / total) * 360;
+        acc += seg.value;
+        const to = (acc / total) * 360;
+        return seg.color + " " + from.toFixed(2) + "deg " + to.toFixed(2) + "deg";
+      })
+      .join(", ");
+
+    html += '<div class="card rounded-lg" style="padding:12px">';
+    html += '<div class="donut-wrap"><div class="donut" style="background:conic-gradient(' + stops + ')"></div></div>';
+    html += '<div style="margin-top:12px">';
+    segments.forEach((seg) => {
+      html +=
+        '<div class="legend-row"><span class="flex items-center gap-1_5"><span class="dot" style="width:8px;height:8px;border-radius:999px;background:' +
+        seg.color +
+        ';display:inline-block"></span>' +
+        escapeHtml(seg.label) +
+        '</span><span style="font-family:var(--font-mono);font-weight:700">' +
+        seg.value +
+        "h</span></div>";
+    });
+    html += "</div></div>";
+  }
+
+  html +=
+    '<p style="font-size:11px;color:var(--muted);margin-top:12px">週の合計は168時間。記録した' + s.tracked + "時間分をもとに集計しています。</p>";
+
+  container.innerHTML = html;
+}
+
+/* ---------- Goal tab ---------- */
+function renderGoalTab() {
+  const container = document.getElementById("tab-content");
+  const s = stats();
+  const premium = state.settings.premium;
+
+  if (!premium) {
+    let body = "";
+    if (!BACKEND_CONFIGURED) {
+      // no real backend wired up yet — keep the old demo toggle so the UI
+      // stays fully testable while you work through SETUP.md
+      body =
+        '<button id="enable-premium" class="rounded-full" style="background:var(--hilite);color:var(--ink);padding:8px 16px;font-size:13px;font-weight:700;border:none;display:inline-flex;align-items:center;gap:6px">' +
+        icon("sparkles", 14) +
+        "プレミアムを有効にする（デモ）</button>" +
+        '<p style="font-size:10px;color:var(--muted);margin-top:12px">※ このボタンはデモ用の切り替えです。実際の課金にはSETUP.mdの手順でSupabase/Stripeと連携してください。</p>';
+    } else if (!state.user) {
+      body =
+        '<p style="font-size:12px;color:var(--muted);margin:0 0 16px">購入するにはアカウントが必要です。</p>' +
+        '<button id="goal-login-btn" class="rounded-full" style="background:var(--ink);color:#fff;padding:8px 20px;font-size:13px;font-weight:700;border:none">ログイン / 登録</button>';
+    } else {
+      body =
+        (state.goalError ? '<p style="font-size:12px;color:var(--red-pen);margin:0 0 8px">' + escapeHtml(state.goalError) + "</p>" : "") +
+        '<button id="checkout-btn" class="rounded-full" style="background:var(--hilite);color:var(--ink);padding:8px 20px;font-size:13px;font-weight:700;border:none" ' +
+        (state.checkoutBusy ? "disabled" : "") +
+        ">" +
+        (state.checkoutBusy ? "処理中…" : "購入して有効化する") +
+        "</button>" +
+        '<p style="font-size:10px;color:var(--muted);margin-top:12px">Stripeの決済ページに移動します。購入後は自動でプレミアムが有効になります。</p>';
+    }
+
+    container.innerHTML =
+      '<h2 style="font-size:18px;font-weight:900;margin:0 0 12px">目標と比較する</h2>' +
+      '<div class="card rounded-lg text-center" style="padding:20px">' +
+      icon("lock", 26, "var(--muted)") +
+      '<p style="font-size:14px;font-weight:700;margin:8px 0 4px">プレミアム機能です</p>' +
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 16px">理想のスケジュールを登録して、今週の記録と比較。「あと◯時間で目標達成」を通知風に表示します。</p>' +
+      body +
+      "</div>";
+
+    const demoBtn = document.getElementById("enable-premium");
+    if (demoBtn)
+      demoBtn.addEventListener("click", () => {
+        updateSettings({ premium: true });
+        renderPlanBadge();
+        renderGoalTab();
+      });
+    const loginBtn = document.getElementById("goal-login-btn");
+    if (loginBtn) loginBtn.addEventListener("click", () => openAuthModal("login"));
+    const checkoutBtn = document.getElementById("checkout-btn");
+    if (checkoutBtn) checkoutBtn.addEventListener("click", startCheckout);
+    return;
+  }
+
+  const goals = CATEGORIES.map((c) => {
+    const ideal = state.settings.ideal[c.id] || 0;
+    const actual = s.counts[c.id] || 0;
+    const remaining = Math.max(0, ideal - actual);
+    const pct = ideal > 0 ? Math.min(100, Math.round((actual / ideal) * 100)) : 0;
+    return Object.assign({}, c, { ideal: ideal, actual: actual, remaining: remaining, pct: pct });
+  });
+  const activeGoals = goals.filter((g) => g.ideal > 0);
+  const biggestGap = activeGoals.filter((g) => g.remaining > 0).sort((a, b) => b.remaining - a.remaining)[0];
+
+  let html = '<div class="flex items-center justify-between" style="margin-bottom:12px">';
+  html += '<h2 style="font-size:18px;font-weight:900;margin:0">目標と比較する</h2>';
+  if (!BACKEND_CONFIGURED) {
+    // only offer the "revert" toggle in local demo mode — once a real
+    // account is connected, premium status is only ever set by Stripe
+    html += '<button id="disable-premium" class="flex items-center gap-1" style="background:none;border:none;font-size:11px;color:var(--muted)">' + icon("rotate", 12) + "無料版に戻す</button>";
+  }
+  html += "</div>";
+
+  html += '<div id="goal-banner-slot">' + goalBannerHtml(goals, activeGoals, biggestGap) + "</div>";
+
+  goals.forEach((g) => {
+    const hasIdeal = g.ideal > 0;
+    html += '<div class="goal-card">';
+    html += '<div class="flex items-center justify-between" style="margin-bottom:6px">';
+    html +=
+      '<span class="flex items-center gap-1_5" style="font-size:14px;font-weight:700"><span class="dot" style="width:8px;height:8px;border-radius:999px;background:' +
+      g.color +
+      ';display:inline-block"></span>' +
+      g.label +
+      "</span>";
+    html +=
+      '<span class="stamp" id="stamp-' +
+      g.id +
+      '" style="color:var(--red-pen);border:1.5px solid var(--red-pen);' +
+      (g.remaining === 0 && hasIdeal ? "" : "display:none;") +
+      '">達成</span>';
+    html += "</div>";
+    html += '<div class="flex items-center gap-2" style="margin-bottom:8px">';
+    html += '<span style="font-size:11px;color:var(--muted)">週の目標</span>';
+    html += '<input type="number" min="0" max="100" class="goal-input" data-goal-cat="' + g.id + '" value="' + (g.ideal || "") + '" placeholder="0" />';
+    html += '<span style="font-size:11px;color:var(--muted)">時間</span>';
+    html += "</div>";
+    // always present in the DOM (just hidden when there's no target yet) so
+    // typing only ever has to update text/width here, never touch the input
+    html += '<div id="progress-wrap-' + g.id + '" style="' + (hasIdeal ? "" : "display:none;") + '">';
+    html += '<div class="progress-track"><div class="progress-fill" id="fill-' + g.id + '" style="width:' + g.pct + "%;background:" + g.color + '"></div></div>';
+    html +=
+      '<div class="flex justify-between" style="font-size:11px;color:var(--muted);font-family:var(--font-mono)"><span id="actual-' +
+      g.id +
+      '">' +
+      g.actual +
+      "h / " +
+      g.ideal +
+      'h</span><span id="remaining-' +
+      g.id +
+      '">' +
+      (g.remaining > 0 ? "残り " + g.remaining + "h" : "達成済み") +
+      "</span></div>";
+    html += "</div>";
+    html += "</div>";
+  });
+
+  container.innerHTML = html;
+
+  const disableBtn = document.getElementById("disable-premium");
+  if (disableBtn)
+    disableBtn.addEventListener("click", () => {
+      updateSettings({ premium: false });
+      renderPlanBadge();
+      renderGoalTab();
+    });
+
+  container.querySelectorAll("[data-goal-cat]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const catId = input.dataset.goalCat;
+      const ideal = Math.max(0, Number(input.value) || 0);
+      const nextIdeal = Object.assign({}, state.settings.ideal);
+      nextIdeal[catId] = ideal;
+      updateSettings({ ideal: nextIdeal });
+      // patch just the numbers/bar/banner for this category — the input
+      // element itself is never touched, so it never loses focus or
+      // re-fires keystrokes while you're mid-type
+      updateGoalCardDisplay(catId);
+    });
+  });
+}
+
+function goalBannerHtml(goals, activeGoals, biggestGap) {
+  if (biggestGap) {
+    return (
+      '<div class="notif-banner"><span class="bell-badge">' +
+      icon("bell", 14, "var(--ink)") +
+      "</span><div>" +
+      '<p style="font-size:12px;font-weight:700;margin:0 0 2px">Routine Flow ・ たった今</p>' +
+      '<p style="font-size:14px;margin:0">' +
+      escapeHtml(biggestGap.label) +
+      'まであと<span style="font-family:var(--font-mono);color:var(--hilite)"> ' +
+      biggestGap.remaining +
+      " </span>時間で今週の目標達成です！</p></div></div>"
+    );
+  }
+  if (activeGoals.length > 0) {
+    return (
+      '<div class="notif-banner" style="background:' +
+      hexToRgba("#5B8C5A", 0.14) +
+      ';color:#3E6640">' +
+      icon("check", 16) +
+      '<p style="font-size:14px;font-weight:700;margin:0">設定した目標をすべて達成しています！</p></div>'
+    );
+  }
+  return '<div class="card rounded-lg" style="padding:12px;border-style:dashed;font-size:12px;color:var(--muted);margin-bottom:16px">下の各カテゴリーに、今週の目標時間を入力してみましょう。</div>';
+}
+
+function updateGoalCardDisplay(changedCatId) {
+  const s = stats();
+  const goals = CATEGORIES.map((c) => {
+    const ideal = state.settings.ideal[c.id] || 0;
+    const actual = s.counts[c.id] || 0;
+    const remaining = Math.max(0, ideal - actual);
+    const pct = ideal > 0 ? Math.min(100, Math.round((actual / ideal) * 100)) : 0;
+    return Object.assign({}, c, { ideal: ideal, actual: actual, remaining: remaining, pct: pct });
+  });
+  const activeGoals = goals.filter((g) => g.ideal > 0);
+  const biggestGap = activeGoals.filter((g) => g.remaining > 0).sort((a, b) => b.remaining - a.remaining)[0];
+
+  const bannerSlot = document.getElementById("goal-banner-slot");
+  if (bannerSlot) bannerSlot.innerHTML = goalBannerHtml(goals, activeGoals, biggestGap);
+
+  goals.forEach((g) => {
+    const hasIdeal = g.ideal > 0;
+    const wrap = document.getElementById("progress-wrap-" + g.id);
+    const fill = document.getElementById("fill-" + g.id);
+    const actualEl = document.getElementById("actual-" + g.id);
+    const remainingEl = document.getElementById("remaining-" + g.id);
+    const stampEl = document.getElementById("stamp-" + g.id);
+    if (wrap) wrap.style.display = hasIdeal ? "" : "none";
+    if (fill) fill.style.width = g.pct + "%";
+    if (actualEl) actualEl.textContent = g.actual + "h / " + g.ideal + "h";
+    if (remainingEl) remainingEl.textContent = g.remaining > 0 ? "残り " + g.remaining + "h" : "達成済み";
+    if (stampEl) stampEl.style.display = hasIdeal && g.remaining === 0 ? "" : "none";
+  });
+}
+
+/* ---------- Goods tab ---------- */
+function renderGoodsTab() {
+  const container = document.getElementById("tab-content");
+  let html = '<h2 style="font-size:18px;font-weight:900;margin:0 0 4px">効率化グッズ</h2>';
+  html += '<p style="font-size:12px;color:var(--muted);margin:0 0 12px">記録データから見えてきた「もっと集中したい時間」に、こんな道具はいかが？</p>';
+
+  GOODS.forEach((item) => {
+    const href = item.url ? item.url : "https://www.google.com/search?q=" + encodeURIComponent(item.name);
+    html += '<div class="goods-card">';
+    html += '<div class="goods-icon-wrap">' + icon(item.icon, 18, "var(--ink)") + "</div>";
+    html += '<div class="flex-1">';
+    html += '<div class="flex items-center gap-1_5" style="margin-bottom:2px">';
+    html += '<span style="font-size:14px;font-weight:700">' + escapeHtml(item.name) + "</span>";
+    html += '<span class="pr-badge">PR</span>';
+    html += "</div>";
+    html += '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">' + escapeHtml(item.desc) + "</p>";
+    html += '<a class="goods-link" href="' + href + '" target="_blank" rel="noopener noreferrer">商品を見る →</a>';
+    html += "</div></div>";
+  });
+
+  html += '<p style="font-size:10px;color:var(--muted);margin-top:16px">※ こちらはサンプル表示です。実運用では、Amazonアソシエイト等ASPの商品リンクに差し替えてご利用ください。</p>';
+
+  container.innerHTML = html;
+}
+
+/* ---------- boot ---------- */
+renderShell();
+initAuth().then(() => {
+  renderShell();
+  handleCheckoutReturn();
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {
+      // fine to ignore — e.g. running from a local file:// path, where
+      // service workers aren't allowed; the app still works normally
+    });
+  });
+}
+</script>
+</body>
+</html>
