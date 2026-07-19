@@ -7,7 +7,7 @@
 // be installable/offline-capable until it's hosted somewhere.
 
 const CACHE_NAME = "routineflow-v1";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png", "./icons/apple-touch-icon.png"];
+const APP_SHELL = ["./", "./index.html", "./manifest.json"]; // icons are now inlined as data URIs, no separate files to cache
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
